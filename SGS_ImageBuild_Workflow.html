@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SGS Image Build Workflow</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: #0d1117;
+      color: #e6edf3;
+      padding: 40px 32px;
+    }
+
+    /* ── Header ── */
+    .header {
+      display: flex; align-items: center; gap: 20px;
+      margin-bottom: 48px;
+    }
+    .logo-circle {
+      width: 58px; height: 58px; border-radius: 50%;
+      background: linear-gradient(135deg, #2563eb, #7c3aed);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px; font-weight: 900; color: #fff; flex-shrink: 0;
+    }
+    .header-text h1 { font-size: 28px; font-weight: 700; color: #f0f6ff; }
+    .header-text p { font-size: 14px; color: #8b949e; margin-top: 4px; }
+
+    /* ── Section labels ── */
+    .section-label {
+      font-size: 11px; font-weight: 700; letter-spacing: 2px;
+      text-transform: uppercase; color: #8b949e;
+      margin-bottom: 16px; margin-top: 48px;
+    }
+
+    /* ════════════════════════════════════════
+       SECTION 1 — FLOW DIAGRAM
+    ════════════════════════════════════════ */
+    .flow-wrapper {
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 16px;
+      padding: 32px 24px;
+      overflow-x: auto;
+    }
+
+    .flow-phases {
+      display: flex;
+      gap: 0;
+      align-items: stretch;
+      min-width: 1100px;
+    }
+
+    .phase-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      flex: 1;
+      min-width: 120px;
+    }
+
+    .phase-header {
+      font-size: 10px; font-weight: 700; letter-spacing: 1.5px;
+      text-transform: uppercase; color: #8b949e;
+      margin-bottom: 16px; text-align: center;
+    }
+
+    .phase-nodes {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+    }
+
+    .node {
+      width: 100%;
+      max-width: 130px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      font-size: 11px;
+      font-weight: 600;
+      text-align: center;
+      line-height: 1.3;
+      position: relative;
+      cursor: default;
+      transition: transform 0.15s;
+    }
+    .node:hover { transform: scale(1.04); }
+
+    .node.trigger  { background: #1f6feb22; border: 1.5px solid #1f6feb; color: #79c0ff; }
+    .node.set      { background: #238636aa; border: 1.5px solid #2ea043; color: #56d364; }
+    .node.db       { background: #9e6a0333; border: 1.5px solid #d29922; color: #e3b341; }
+    .node.code     { background: #8b5cf622; border: 1.5px solid #7c3aed; color: #c4b5fd; }
+    .node.api      { background: #db61a222; border: 1.5px solid #bf4b8a; color: #f778ba; }
+    .node.wait     { background: #6e768133; border: 1.5px solid #6e7681; color: #b1bac4; }
+    .node.switch   { background: #f7851333; border: 1.5px solid #d97706; color: #fbbf24; }
+    .node.upload   { background: #1f6feb22; border: 1.5px solid #388bfd; color: #79c0ff; }
+    .node.email    { background: #238636aa; border: 1.5px solid #2ea043; color: #56d364; }
+    .node.log      { background: #9e6a0333; border: 1.5px solid #d29922; color: #e3b341; }
+    .node.loop     { background: #f7851322; border: 1.5px solid #d97706; color: #fbbf24; }
+
+    .node-icon { font-size: 16px; margin-bottom: 3px; }
+
+    /* connector arrows between phases */
+    .phase-arrow {
+      display: flex;
+      align-items: center;
+      padding: 0 4px;
+      color: #484f58;
+      font-size: 22px;
+      margin-top: 48px;
+    }
+
+    /* small arrows inside a phase */
+    .mini-arrow {
+      color: #484f58;
+      font-size: 16px;
+      line-height: 1;
+    }
+
+    /* loop-back label */
+    .loop-label {
+      font-size: 9px; color: #d97706; text-align: center;
+      margin-top: 2px;
+    }
+
+    /* ════════════════════════════════════════
+       SECTION 2 — OBJECT CONNECTION MAP
+    ════════════════════════════════════════ */
+    .conn-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 16px;
+    }
+
+    .conn-card {
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 12px;
+      padding: 20px;
+    }
+    .conn-card h3 {
+      font-size: 13px; font-weight: 700; color: #f0f6ff;
+      margin-bottom: 12px; display: flex; align-items: center; gap: 8px;
+    }
+    .conn-card h3 span.badge {
+      font-size: 10px; font-weight: 600; padding: 2px 8px;
+      border-radius: 20px; text-transform: uppercase;
+    }
+    .badge-db   { background: #9e6a0344; color: #e3b341; border: 1px solid #d29922; }
+    .badge-api  { background: #db61a222; color: #f778ba; border: 1px solid #bf4b8a; }
+    .badge-ai   { background: #8b5cf622; color: #c4b5fd; border: 1px solid #7c3aed; }
+    .badge-goog { background: #1f6feb22; color: #79c0ff; border: 1px solid #388bfd; }
+    .badge-mail { background: #23863644; color: #56d364; border: 1px solid #2ea043; }
+    .badge-stor { background: #f7851322; color: #fbbf24; border: 1px solid #d97706; }
+
+    .conn-row {
+      display: flex; align-items: flex-start; gap: 10px;
+      margin-bottom: 10px; font-size: 12px; color: #8b949e;
+    }
+    .conn-row .dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      flex-shrink: 0; margin-top: 4px;
+    }
+    .conn-row .label { font-weight: 600; color: #c9d1d9; }
+    .conn-row .sub   { font-size: 11px; color: #6e7681; }
+
+    /* ════════════════════════════════════════
+       SECTION 3 — EXPLANATION
+    ════════════════════════════════════════ */
+    .explain-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    .explain-card {
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 12px;
+      padding: 22px;
+    }
+    .explain-card h3 {
+      font-size: 14px; font-weight: 700; color: #f0f6ff;
+      margin-bottom: 6px; display: flex; align-items: center; gap: 8px;
+    }
+    .explain-card p {
+      font-size: 13px; line-height: 1.65; color: #8b949e;
+    }
+    .explain-card p strong { color: #c9d1d9; }
+
+    .summary-box {
+      background: linear-gradient(135deg, #1f2f5a, #1a1a2e);
+      border: 1px solid #2563eb55;
+      border-radius: 14px;
+      padding: 28px 32px;
+      margin-bottom: 20px;
+    }
+    .summary-box h2 {
+      font-size: 20px; font-weight: 700; color: #79c0ff; margin-bottom: 10px;
+    }
+    .summary-box p {
+      font-size: 14px; line-height: 1.7; color: #b3c3e0;
+    }
+
+    footer {
+      margin-top: 56px;
+      text-align: center;
+      font-size: 12px; color: #484f58;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════
+     HEADER
+══════════════════════════════════════ -->
+<div class="header">
+  <div class="logo-circle">SGS</div>
+  <div class="header-text">
+    <h1>SGS AI Image Build Workflow</h1>
+    <p>n8n Automation · Kie.AI · Neon Postgres · Google Drive · Gmail</p>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════
+     SECTION 1 — FLOW DIAGRAM
+══════════════════════════════════════ -->
+<div class="section-label">① How the Flow Works — Step-by-Step Pipeline</div>
+
+<div class="flow-wrapper">
+  <div class="flow-phases">
+
+    <!-- PHASE 1: TRIGGER -->
+    <div class="phase-col">
+      <div class="phase-header">1 · Trigger</div>
+      <div class="phase-nodes">
+        <div class="node trigger"><div class="node-icon">🔗</div>Webhook<br/><span style="font-size:9px;color:#484f58">POST</span></div>
+        <div class="mini-arrow">↓</div>
+        <div class="node set"><div class="node-icon">✏️</div>Edit Fields</div>
+        <div class="mini-arrow">↓</div>
+        <div class="node set"><div class="node-icon">📌</div>STARTING_VAR</div>
+      </div>
+    </div>
+
+    <div class="phase-arrow">→</div>
+
+    <!-- PHASE 2: DATA FETCH -->
+    <div class="phase-col">
+      <div class="phase-header">2 · Data Fetch</div>
+      <div class="phase-nodes">
+        <div class="node db"><div class="node-icon">🏔️</div>SCENEOBJECT<br/>NEON</div>
+        <div class="mini-arrow">↓</div>
+        <div class="node code"><div class="node-icon">{ }</div>Scene JSON<br/>Prompt</div>
+        <div style="height:10px"></div>
+        <div class="node db"><div class="node-icon">📦</div>PRODUCTOBJECT<br/>NEON</div>
+        <div class="mini-arrow">↓</div>
+        <div class="node code"><div class="node-icon">{ }</div>Product JSON<br/>Prompt</div>
+      </div>
+    </div>
+
+    <div class="phase-arrow">→</div>
+
+    <!-- PHASE 3: PROMPT BUILD -->
+    <div class="phase-col">
+      <div class="phase-header">3 · Prompt Build</div>
+      <div class="phase-nodes">
+        <div class="node set"><div class="node-icon">🗂️</div>SetField for<br/>Image Build</div>
+        <div class="mini-arrow">↓</div>
+        <div class="node code"><div class="node-icon">🛡️</div>SUPER GUARDRAIL<br/>CODER</div>
+        <div class="mini-arrow">↓</div>
+        <div class="node set"><div class="node-icon">🔑</div>Kie API<br/>Key Set</div>
+      </div>
+    </div>
+
+    <div class="phase-arrow">→</div>
+
+    <!-- PHASE 4: IMAGE GEN -->
+    <div class="phase-col">
+      <div class="phase-header">4 · AI Generation</div>
+      <div class="phase-nodes">
+        <div class="node api"><div class="node-icon">🤖</div>Kie.AI<br/>nano-banana-pro</div>
+        <div class="mini-arrow">↓</div>
+        <div class="node wait"><div class="node-icon">⏳</div>Wait 5s</div>
+        <div class="mini-arrow">↓</div>
+        <div class="node api"><div class="node-icon">🔍</div>Check Image<br/>Status</div>
+        <div class="mini-arrow">↓</div>
+        <div class="node switch"><div class="node-icon">⚡</div>State Switch<br/><span style="font-size:9px">success/waiting/fail</span></div>
+        <div class="loop-label">↩ waiting loops back</div>
+      </div>
+    </div>
+
+    <div class="phase-arrow">→</div>
+
+    <!-- PHASE 5: QA -->
+    <div class="phase-col">
+      <div class="phase-header">5 · Quality Check</div>
+      <div class="phase-nodes">
+        <div class="node set"><div class="node-icon">📊</div>Pre Analysis<br/>VarSet</div>
+        <div class="mini-arrow">↓</div>
+        <div class="node upload"><div class="node-icon">☁️</div>Cloudflare R2<br/>Upload</div>
+        <div class="mini-arrow">↓</div>
+        <div class="node api"><div class="node-icon">👁️</div>AI Vision<br/>Score (1–100)</div>
+        <div class="mini-arrow">↓</div>
+        <div class="node loop"><div class="node-icon">🔁</div>Loop Counter<br/><span style="font-size:9px">DataTable</span></div>
+      </div>
+    </div>
+
+    <div class="phase-arrow">→</div>
+
+    <!-- PHASE 6: ASSEMBLY -->
+    <div class="phase-col">
+      <div class="phase-header">6 · Assembly</div>
+      <div class="phase-nodes">
+        <div class="node code"><div class="node-icon">🖼️</div>Download<br/>Product Image</div>
+        <div class="mini-arrow">↓</div>
+        <div class="node code"><div class="node-icon">🌄</div>Download<br/>Scene Image</div>
+        <div class="mini-arrow">↓</div>
+        <div class="node code"><div class="node-icon">🔀</div>Merge<br/>Binaries</div>
+    2 </div>
+    </div>
+
+    <div class="phase-arrow">→</div>
+
+    <!-- PHASE 7: DELIVERY -->
+    <div class="phase-col">
+      <div class="phase-header">7 · Delivery</div>
+      <div class="phase-nodes">
+        <div class="node upload"><div class="node-icon">📁</div>Upload to<br/>Google Drive</div>
+        <div class="mini-arrow">↓</div>
+        <div class="node email"><div class="node-icon">📧</div>Send Gmail<br/>Notification</div>
+        <div class="mini-arrow">↓</div>
+        <div class="node log"><div class="node-icon">📋</div>Log to Neon<br/>Postgres</div>
+      </div>
+    </div>
+
+  </div><!-- end flow-phases -->
+</div><!-- end flow-wrapper -->
+
+
+<!-- ══════════════════════════════════════
+     SECTION 2 — OBJECT CONNECTION MAP
+══════════════════════════════════════ -->
+<div class="section-label">② How It Connects to Each Object / Service</div>
+
+<div class="conn-grid">
+
+  <!-- Neon Postgres -->
+  <div class="conn-card">
+    <h3>🗄️ Neon Postgres <span class="badge badge-db">Database</span></h3>
+    <div class="conn-row">
+      <div class="dot" style="background:#e3b341"></div>
+      <div>
+        <div class="label">environment-json table</div>
+        <div class="sub">Queried by SCENEOBJECT NEON node using gdriveid from webhook. Returns full scene spec: lighting, camera, background, replacement object dimensions.</div>
+      </div>
+    </div>
+    <div class="conn-row">
+      <div class="dot" style="background:#e3b341"></div>
+      <div>
+        <div class="label">product-json table</div>
+        <div class="sub">Queried by PRODUCTOBJECT NEON node using gdriveid. Returns product spec: shape, materials, reflectivity, label text, color identity, dimensions.</div>
+      </div>
+    </div>
+    <div class="conn-row">
+      <div class="dot" style="background:#e3b341"></div>
+      <div>
+        <div class="label">sgs_execution logs table</div>
+        <div class="sub">Receives final run log after delivery: product name, scene name, prompt JSON, image URLs, timestamps, match confidence score.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Kie.AI -->
+  <div class="conn-card">
+    <h3>🤖 Kie.AI API <span class="badge badge-ai">AI Engine</span></h3>
+    <div class="conn-row">
+      <div class="dot" style="background:#c4b5fd"></div>
+      <div>
+        <div class="label">POST /api/v1/jobs/createTask</div>
+        <div class="sub">Submits the composite image generation job using model <strong>nano-banana-pro</strong>. Sends the guardrail prompt, product reference image URL, aspect ratio, and resolution (2K).</div>
+      </div>
+    </div>
+    <div class="conn-row">
+      <div class="dot" style="background:#c4b5fd"></div>
+      <div>
+        <div class="label">GET /api/v1/jobs/recordInfo</div>
+        <div class="sub">Polled every 5 seconds with the taskId to check status. Returns <strong>success</strong>, <strong>waiting</strong>, or <strong>fail</strong>. Loop continues until resolved.</div>
+      </div>
+    </div>
+    <div class="conn-row">
+      <div class="dot" style="background:#c4b5fd"></div>
+      <div>
+        <div class="label">Vision Quality Scorer</div>
+        <div class="sub">A second Kie.AI call compares the original product image against the generated scene image. Returns a match score of 1–100 judging label, container, and layout fidelity.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cloudflare R2 -->
+  <div class="conn-card">
+    <h3>☁️ Cloudflare R2 <span class="badge badge-stor">Storage</span></h3>
+    <div class="conn-row">
+      <div class="dot" style="background:#fbbf24"></div>
+      <div>
+        <div class="label">Bucket: temp-storage</div>
+        <div class="sub">Immediately after generation, the composed image is uploaded to the R2 bucket with prefix <strong>n8n_check_</strong>. This staging URL is used for the AI quality comparison step.</div>
+      </div>
+    </div>
+    <div class="conn-row">
+      <div class="dot" style="background:#fbbf24"></div>
+      <div>
+        <div class="label">Public CDN URL</div>
+        <div class="sub">Retrieved via <code>pub-f95b0b02b38d4442bcbefd0fe728fcaa.r2.dev</code> — the Pre Analysis VarSet node constructs this URL to feed both images to the vision scorer.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Google Drive -->
+  <div class="conn-card">
+    <h3>📁 Google Drive <span class="badge badge-goog">Storage</span></h3>
+    <div class="conn-row">
+      <div class="dot" style="background:#79c0ff"></div>
+      <div>
+        <div class="label">Upload file1 node</div>
+        <div class="sub">Final PNG image is uploaded to Google Drive folder ID <strong>1ktNQ2uty-33adkwlZkpxkAk4nRF6QOp5</strong>. Filename is auto-generated: <em>ProductName_YYYY_MM_DD_HH_MM_SS_SCENEOBJECT_SceneName.png</em></div>
+      </div>
+    </div>
+    <div class="conn-row">
+      <div class="dot" style="background:#79c0ff"></div>
+      <div>
+        <div class="label">Credential: n8nSGSAccount</div>
+        <div class="sub">OAuth2 connection. Returns webViewLink, webContentLink, and folder parent ID — all included in the email notification.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Gmail -->
+  <div class="conn-card">
+    <h3>📧 Gmail <span class="badge badge-mail">Notification</span></h3>
+    <div class="conn-row">
+      <div class="dot" style="background:#56d364"></div>
+      <div>
+        <div class="label">To: requesting user</div>
+        <div class="sub">Sends to the email provided in the webhook payload (<code>main_user</code>). CC'd to sgsconsultant2026@gmail.com, BCC'd to cjland@gmail.com.</div>
+      </div>
+    </div>
+    <div class="conn-row">
+      <div class="dot" style="background:#56d364"></div>
+      <div>
+        <div class="label">Email contents</div>
+        <div class="sub">Rich HTML email with: product + scene badge names, View/Download/Open Folder buttons, build summary (aspect ratio, resolution, filename, date), and the full Google Flow JSON prompt code block.</div>
+      </div>
+    </div>
+    <div class="conn-row">
+      <div class="dot" style="background:#56d364"></div>
+      <div>
+        <div class="label">Attachments</div>
+        <div class="sub">Both the original <strong>product image</strong> and the final <strong>composed scene image</strong> are attached as binary files to the email.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- n8n DataTable -->
+  <div class="conn-card">
+    <h3>🔁 n8n DataTable <span class="badge badge-stor">Loop Tracker</span></h3>
+    <div class="conn-row">
+      <div class="dot" style="background:#fbbf24"></div>
+      <div>
+        <div class="label">Loop Counter table</div>
+        <div class="sub">Tracks retry state across polling cycles using ExecutionID. Prevents infinite loops by recording and incrementing a counter on each wait/check cycle.</div>
+      </div>
+    </div>
+    <div class="conn-row">
+      <div class="dot" style="background:#fbbf24"></div>
+      <div>
+        <div class="label">GetCurrent / UpdateCurrent</div>
+        <div class="sub">Two nodes read and write the counter. A 2-second wait node sits between checks, creating a safe polling rhythm while the Kie.AI job completes.</div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- end conn-grid -->
+
+
+<!-- ══════════════════════════════════════
+     SECTION 3 — EXPLANATION
+══════════════════════════════════════ -->
+<div class="section-label">③ What This Workflow Does — Full Explanation</div>
+
+<div class="summary-box">
+  <h2>SGS AI Product Image Compositor</h2>
+  <p>
+    This n8n workflow is the engine behind SGS Digital Agency's AI-powered product imagery pipeline.
+    When triggered, it takes a <strong>product</strong> (e.g., a supplement bottle) and a <strong>scene/environment</strong>
+    (e.g., a kitchen countertop at golden hour), fetches their full visual specifications from a database,
+    generates a hyper-detailed AI prompt that strictly locks the product's visual identity, and then uses
+    Kie.AI's <strong>nano-banana-pro</strong> model to composite the real product into the scene as a
+    believable, photorealistic image — preserving every label detail, hardware shape, and color exactly as photographed.
+  </p>
+</div>
+
+<div class="explain-grid">
+
+  <div class="explain-card">
+    <h3>🔗 How It's Triggered</h3>
+    <p>
+      A <strong>POST webhook</strong> fires the workflow from an external system (e.g., a web app or
+      internal tool). The payload carries a <strong>product Google Drive ID</strong>,
+      an <strong>environment Google Drive ID</strong>, an <strong>aspect ratio</strong>,
+      and the <strong>requesting user's email</strong>. These become the master variables
+      that drive every subsequent step.
+    </p>
+  </div>
+
+  <div class="explain-card">
+    <h3>🗄️ Where Product & Scene Data Lives</h3>
+    <p>
+      All product and scene specifications are stored in a <strong>Neon Postgres</strong> database
+      in two tables: <code>product-json</code> and <code>environment-json</code>.
+      Each record contains rich structured data — physical dimensions, material finishes,
+      lighting conditions, camera angles, and replacement object geometry — which is
+      converted to structured JSON prompts by dedicated code nodes.
+    </p>
+  </div>
+
+  <div class="explain-card">
+    <h3>🛡️ The Guardrail Prompt System</h3>
+    <p>
+      The workflow's centrepiece is the <strong>SUPER GUARDRAIL IMAGE GENERATION CODER</strong> —
+      a sophisticated JavaScript node that builds a locked, structured AI payload.
+      It enforces <strong>identity lock</strong> rules: do not redraw text, do not redesign packaging,
+      do not substitute hardware. It calculates precise pixel dimensions based on real-world inches,
+      transfers lighting and reflectivity settings, and generates a dynamic negative prompt
+      to prevent common AI errors like floating bottles or label hallucination.
+    </p>
+  </div>
+
+  <div class="explain-card">
+    <h3>🤖 AI Image Generation & Polling</h3>
+    <p>
+      The guardrail prompt + product reference image URL are sent to <strong>Kie.AI's API</strong>
+      (model: <em>nano-banana-pro</em>) via a POST request. Because AI generation takes time,
+      the workflow enters a <strong>polling loop</strong>: wait 5 seconds → check job status →
+      route on success / waiting / fail. The loop repeats until the image is ready or the job fails.
+    </p>
+  </div>
+
+  <div class="explain-card">
+    <h3>👁️ Automated Quality Assurance</h3>
+    <p>
+      Once generated, the image is staged in <strong>Cloudflare R2</strong> and a second
+      Kie.AI call acts as an AI vision judge — comparing the <em>original product photo</em>
+      against the <em>generated scene image</em> and returning a strict <strong>match score from 1–100</strong>.
+      Criteria include label text accuracy, container shape, layout fidelity, and branding.
+      A loop counter in an n8n DataTable tracks retry cycles.
+    </p>
+  </div>
+
+  <div class="explain-card">
+    <h3>📦 Delivery & Logging</h3>
+    <p>
+      After quality approval, the final PNG is uploaded to a designated <strong>Google Drive</strong>
+      folder with a timestamp-based filename. A rich <strong>HTML email</strong> is sent to the
+      requesting user with direct links to view, download, and open the folder — plus both
+      images attached. Finally, the full execution is logged to the <strong>Neon Postgres</strong>
+      execution log table, recording product, scene, prompt, URLs, and the match confidence score.
+    </p>
+  </div>
+
+</div>
+
+
+<footer>
+  SGS Digital Agency · AI Image Build Workflow Documentation · Generated March 2026
+</footer>
+
+</body>
+</html>
