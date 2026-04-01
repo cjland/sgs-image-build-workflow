@@ -1,0 +1,5 @@
+{
+  "rewrites": [
+    { "source": "/", "destination": "/SGS_ImageBuild_Workflow.html" }
+  ]
+}
